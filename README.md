@@ -110,7 +110,11 @@ public/                ← frontend SPA vanilla (sin framework)
 4. Juega la jornada en vivo: eventos minuto a minuto, **minimapa** con la
    posición de los jugadores y el balón, fuera de juego, **control de
    velocidad** (0.5×–4×), medidor de **pasión de la grada** (el público local
-   empuja si va perdiendo) y cambios en el descanso. Los partidos se juegan
+   empuja si va perdiendo) y cambios en el descanso. Cada gol dispara una
+   **animación de celebración**: ¡GOOOOOL! emergente con goleador y asistencia,
+   el balón entra en la red del arco correspondiente (con la red temblando) y
+   el balón del minimapa mantiene coherencia con el relato (remates fuera se
+   marchan del campo, las paradas se quedan en la línea). Los partidos se juegan
    hasta el minuto 90 **más tiempo añadido** (1–6 min según goles, cambios,
    tarjetas y lesiones de la segunda parte, anunciado con un evento ⏱️).
    O simula el resultado directamente.

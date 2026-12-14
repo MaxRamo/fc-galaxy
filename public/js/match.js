@@ -9,7 +9,8 @@ function newPlaybackState() {
     revealed: 0, timer: null, checkpoint: null, subs: [], done: false,
     speed: 1, tick: 0,
     ball: { x: 50, y: 50 }, ballT: { x: 50, y: 50 },
-    flag: null, flash: null, crowd: false, mmAnim: null, prevScore: null
+    flag: null, flash: null, crowd: false, mmAnim: null, prevScore: null,
+    goalFx: null, pauseUntil: 0
   };
 }
 
@@ -43,6 +44,12 @@ function matchSpeedInterval() {
   return 550 / ((matchPlayback && matchPlayback.speed) || 1);
 }
 
+/* Pausa de celebración tras gol: algo más corta a velocidad alta. */
+function goalPauseMs(mp) {
+  const sp = (mp && mp.speed) || 1;
+  return Math.max(950, Math.round(2700 / sp));
+}
+
 function startPlayback() {
   const mp = matchPlayback;
   if (mp.timer) clearInterval(mp.timer);
@@ -63,10 +70,15 @@ function playbackTick() {
     }
     return;
   }
+  if (mp.pauseUntil) {
+    if (Date.now() < mp.pauseUntil) return;
+    mp.pauseUntil = 0;
+  }
   const ev = match.events[mp.revealed];
   mp.revealed++;
   mp.tick++;
   applyEventToMinimap(mp, ev, match);
+  if (ev.type === 'goal') mp.pauseUntil = Date.now() + goalPauseMs(mp);
   if (ev.type === 'checkpoint') {
     mp.checkpoint = ev.checkpoint;
     clearInterval(mp.timer); mp.timer = null;
@@ -99,17 +111,26 @@ function minimapDotsFor(match) {
 function applyEventToMinimap(mp, ev, match) {
   if (mp.flag && mp.tick - mp.flag.tick >= 4) mp.flag = null;
   if (mp.flash && mp.tick - mp.flash.tick >= 3) mp.flash = null;
+  if (mp.goalFx && mp.tick - mp.goalFx.tick >= 4) mp.goalFx = null;
   const st = match.stats;
   switch (ev.type) {
-    case 'goal':
-      mp.ballT = ev.side === 0 ? { x: 91, y: 50 } : { x: 9, y: 50 };
+    case 'goal': {
+      /* side 0 ataca hacia la portería derecha; side 1 hacia la izquierda.
+         El balón acaba DENTRO de la red del arco donde se marcó. */
+      mp.ballT = ev.side === 0 ? { x: 96.2, y: 33 } : { x: 3.8, y: 33 };
       mp.flash = { side: ev.side, tick: mp.tick };
+      mp.goalFx = { side: ev.side, tick: mp.tick, scorer: ev.playerName, assist: ev.assistName, team: ev.team, rendered: false };
       break;
+    }
     case 'save':
-      mp.ballT = ev.side === 0 ? { x: 85, y: 44 } : { x: 15, y: 56 };
+      /* El disparo acaba rechazado justo antes de la línea de gol. */
+      mp.ballT = ev.side === 0 ? { x: 85.6, y: 38 } : { x: 14.4, y: 28 };
       break;
     case 'miss':
-      mp.ballT = ev.side === 0 ? { x: 89, y: 32 } : { x: 11, y: 68 };
+      /* Remate fuera: el balón se marcha fuera del campo, junto al poste. */
+      mp.ballT = ev.side === 0
+        ? { x: 96.5, y: Math.random() < 0.5 ? 10 : 56 }
+        : { x: 3.5, y: Math.random() < 0.5 ? 10 : 56 };
       break;
     case 'offside':
       mp.flag = { x: mp.ball.x, y: mp.ball.y, tick: mp.tick };
@@ -158,6 +179,14 @@ function stopMinimapAnim() {
   }
 }
 
+/* Malla de la red dentro del área de gol (x0 = borde izquierdo del arco). */
+function netLines(x0) {
+  let out = '';
+  for (let i = 1; i <= 3; i++) out += '<line class="mm-net" x1="' + (x0 + i * 3) + '" y1="17" x2="' + (x0 + i * 3) + '" y2="49"/>';
+  for (let j = 1; j <= 3; j++) out += '<line class="mm-net" x1="' + (x0 + 0.6) + '" y1="' + (16 + j * 8.5) + '" x2="' + (x0 + 11.4) + '" y2="' + (16 + j * 8.5) + '"/>';
+  return out;
+}
+
 function minimapHtml(match, mp, home, away) {
   const dots = minimapDotsFor(match);
   const c1 = (home.kit && home.kit.c1) || home.primaryColor || '#e63946';
@@ -169,14 +198,25 @@ function minimapHtml(match, mp, home, away) {
       '<rect x="0.8" y="0.8" width="98.4" height="64.4" rx="2" class="mm-grass"/>' +
       '<line x1="50" y1="1.5" x2="50" y2="64.5" class="mm-line"/>' +
       '<circle cx="50" cy="33" r="8" class="mm-line" fill="none"/>' +
-      '<rect x="0.8" y="16" width="12" height="34" class="mm-line" fill="none"/>' +
-      '<rect x="87.2" y="16" width="12" height="34" class="mm-line" fill="none"/>' +
+      netLines(0.8) + netLines(87.2) +
+      '<rect x="0.8" y="16" width="12" height="34" class="mm-goal' + (mp.goalFx && mp.goalFx.side === 1 ? ' net-hit' : '') + '" fill="none"/>' +
+      '<rect x="87.2" y="16" width="12" height="34" class="mm-goal' + (mp.goalFx && mp.goalFx.side === 0 ? ' net-hit' : '') + '" fill="none"/>' +
       dots.home.map((p, i) => dot(p, i, c1, 'home')).join('') +
       dots.away.map((p, i) => dot(p, i, c2, 'away')).join('') +
       '<circle id="mm-ball" class="mm-ball' + (mp.flash ? ' flash' : '') + '" cx="' + mp.ball.x.toFixed(1) + '" cy="' + (mp.ball.y * 0.66).toFixed(1) + '" r="1.2" fill="#ffffff" stroke="#111111" stroke-width="0.3"/>' +
       (mp.flag ? '<text class="mm-flag" x="' + clampX(mp.flag.x).toFixed(1) + '" y="' + (mp.flag.y * 0.66 - 2.5).toFixed(1) + '" text-anchor="middle">🚩</text>' : '') +
     '</svg>';
-  return '<div class="card minimap-wrap"><h2>Minimapa en vivo</h2>' + svg +
+  let goalOverlay = '';
+  if (mp.goalFx && !mp.goalFx.rendered) {
+    mp.goalFx.rendered = true;
+    const fxColor = mp.goalFx.side === 0 ? c1 : c2;
+    goalOverlay =
+      '<div class="goal-fx" aria-live="assertive">' +
+        '<div class="goal-word" style="color:' + esc(fxColor) + '">¡GOOOOOL!</div>' +
+        '<div class="goal-sub">⚽ ' + esc(mp.goalFx.scorer) + (mp.goalFx.assist ? ' <span class="goal-assist">· asistencia de ' + esc(mp.goalFx.assist) + '</span>' : '') + ' · ' + esc(mp.goalFx.team) + '</div>' +
+      '</div>';
+  }
+  return '<div class="card minimap-wrap"><h2>Minimapa en vivo</h2>' + svg + goalOverlay +
     '<div class="mm-legend"><span><i class="mm-ld" style="background:' + esc(c1) + '"></i>' + esc(home.shortName || home.name) + '</span>' +
     '<span><i class="mm-ld" style="background:' + esc(c2) + '"></i>' + esc(away.shortName || away.name) + '</span>' +
     '<span><i class="mm-ld ball"></i>Balón</span></div>' +
