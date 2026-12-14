@@ -789,13 +789,50 @@ input[type="color"] { height: 42px; padding: 4px; cursor: pointer; }
 
 /* Partido: minimapa */
 .match-grid.three { grid-template-columns: 1fr 1.25fr 1fr; }
-.minimap-wrap { display: flex; flex-direction: column; gap: var(--s2); }
+.minimap-wrap { display: flex; flex-direction: column; gap: var(--s2); position: relative; }
 .minimap-canvas { width: 100%; height: auto; display: block; border-radius: var(--radius-sm); }
 .mm-grass { fill: #0d3b24; stroke: rgba(255, 255, 255, 0.35); stroke-width: 0.5; }
 .mm-line { stroke: rgba(255, 255, 255, 0.35); stroke-width: 0.45; }
 .mm-dot { filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.6)); }
 .mm-ball { filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.8)); }
 .mm-ball.flash { animation: mmGoalFlash 0.55s ease-in-out 3; }
+.mm-net { stroke: rgba(255, 255, 255, 0.16); stroke-width: 0.35; }
+.mm-goal.net-hit { animation: netShake 0.45s ease-in-out 5; transform-box: fill-box; transform-origin: center; }
+.goal-fx {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  pointer-events: none; z-index: 4; animation: goalFxIn 0.5s cubic-bezier(0.18, 1.5, 0.4, 1) both;
+}
+.goal-fx::before {
+  content: ''; position: absolute; inset: 0; border-radius: var(--radius-sm);
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.14), transparent 70%);
+  animation: fadeIn 0.35s both;
+}
+.goal-word {
+  position: relative; font-family: var(--font-display); font-weight: 800; font-size: clamp(30px, 6vw, 56px);
+  letter-spacing: 0.02em; -webkit-text-stroke: 1.5px rgba(8, 12, 22, 0.55);
+  filter: drop-shadow(0 3px 10px rgba(0, 0, 0, 0.5));
+  animation: goalWordPulse 0.7s ease-in-out 3 alternate;
+}
+.goal-sub {
+  position: relative; font-size: 13.5px; font-weight: 600; color: #fff;
+  background: rgba(6, 10, 18, 0.78); border: 1px solid rgba(255, 255, 255, 0.18);
+  padding: 5px 14px; border-radius: 999px; animation: fadeIn 0.45s 0.3s both;
+}
+.goal-assist { color: rgba(255, 255, 255, 0.72); font-weight: 400; }
+@keyframes netShake {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  30% { transform: translate(0.6px, 0.35px) scale(1.02); }
+  65% { transform: translate(-0.5px, -0.25px) scale(0.99); }
+}
+@keyframes goalFxIn {
+  0% { opacity: 0; transform: scale(0.35) rotate(-5deg); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: scale(1) rotate(0); }
+}
+@keyframes goalWordPulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.08); }
+}
 @keyframes mmGoalFlash {
   0%, 100% { filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.8)); }
   50% { filter: drop-shadow(0 0 8px var(--accent)); r: 2.4; }
