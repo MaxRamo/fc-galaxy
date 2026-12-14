@@ -8,10 +8,7 @@ async function bootLoadState() {
     S = data;
     if (S.pendingMatch && !S.pendingMatch.finished) {
       route = 'match';
-      matchPlayback = {
-        revealed: S.pendingMatch.events.length,
-        timer: null, checkpoint: null, subs: [], done: false
-      };
+      matchPlayback = newPlaybackState({ revealed: S.pendingMatch.events.length });
       render();
       startPlayback();
       return;

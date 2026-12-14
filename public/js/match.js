@@ -4,14 +4,15 @@
 
 const MATCH_SPEEDS = [0.5, 1, 2, 4];
 
-function newPlaybackState() {
-  return {
+function newPlaybackState(overrides) {
+  const st = {
     revealed: 0, timer: null, checkpoint: null, subs: [], done: false,
     speed: 1, tick: 0,
     ball: { x: 50, y: 50 }, ballT: { x: 50, y: 50 },
     flag: null, flash: null, crowd: false, mmAnim: null, prevScore: null,
     goalFx: null, pauseUntil: 0
   };
+  return overrides ? Object.assign(st, overrides) : st;
 }
 
 async function playMatch(mode) {
